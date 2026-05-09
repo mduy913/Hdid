@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=0">
+    <title>Admin - vuducvinh</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #f0f2f5;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            overflow-x: auto;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #ff4d88;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th, td {
+            padding: 12px;
+            border: 1px solid #eee;
+            text-align: left;
+        }
+
+        th {
+            background: #ff85a1;
+            color: white;
+        }
+
+        .btn-ok {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-ok:hover {
+            opacity: 0.9;
+        }
+
+        .status {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        @media(max-width:768px) {
+            body {
+                padding: 10px;
+            }
+
+            .card {
+                padding: 15px;
+            }
+
+            th, td {
+                padding: 10px;
+                font-size: 14px;
+            }
+
+            .btn-ok {
+                padding: 6px 10px;
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>Lệnh nạp tiền</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Tên khách</th>
+                    <th>Số tiền</th>
+                    <th>Nội dung</th>
+                    <th>Duyệt</th>
+                </tr>
+            </thead>
+            <tbody id="topup-list"></tbody>
+        </table>
+        <div class="status" id="status">Đang kết nối Firebase...</div>
+    </div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-analytics.js";
+import {
+    getFirestore,
+    collection,
+    onSnapshot,
+    doc,
+    updateDoc,
+    increment,
+    enableIndexedDbPersistence
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyAitqDDv3eWnc-m3kEBIr-tmNByzmrlVWQ",
+    authDomain: "advinh-203ab.firebaseapp.com",
+    projectId: "advinh-203ab",
+    storageBucket: "advinh-203ab.appspot.com",
+    messagingSenderId: "132835424434",
+    appId: "1:132835424434:web:917c2e63ed86467503f1ab",
+    measurementId: "G-011D2MVDWS"
+};
+
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+const db = getFirestore(app);
+
+enableIndexedDbPersistence(db).catch(() => {});
+
+const statusBox = document.getElementById("status");
+
+onSnapshot(
+    collection(db, "topups"),
+    (snap) => {
+        let html = "";
+
+        snap.forEach((d) => {
+            const t = d.data();
+
+            if (t.status === "pending") {
+                html += `
+                    <tr>
+                        <td>${t.username || ""}</td>
+                        <td>${Number(t.amount || 0).toLocaleString()}đ</td>
+                        <td>${t.memo || ""}</td>
+                        <td>
+                            <button class="btn-ok" onclick="approve('${d.id}', '${t.username}', ${t.amount})">
+                                Duyệt
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }
+        });
+
+        document.getElementById("topup-list").innerHTML = html || `
+            <tr>
+                <td colspan="4">Không có lệnh pending</td>
+            </tr>
+        `;
+
+        statusBox.innerText = "Kết nối Firebase thành công";
+    },
+    (error) => {
+        console.error(error);
+        statusBox.innerText = "Lỗi kết nối Firebase";
+        alert("Lỗi kết nối Firebase: " + error.message);
+    }
+);
+
+window.approve = async (id, user, amount) => {
+    try {
+        await updateDoc(doc(db, "topups", id), {
+            status: "approved"
+        });
+
+        await updateDoc(doc(db, "users", user), {
+            balance: increment(amount)
+        });
+
+        alert("Duyệt thành công!");
+    } catch (error) {
+        console.error(error);
+        alert("Duyệt thất bại: " + error.message);
+    }
+};
+</script>
+
+</body>
+</html>
